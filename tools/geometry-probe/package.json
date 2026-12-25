@@ -12,18 +12,13 @@
     "build:ios": "cap sync ios && xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath .tmp/DerivedData CODE_SIGNING_ALLOWED=NO build"
   },
   "dependencies": {
-    "@capacitor/android": "8.5.3",
-    "@capacitor/core": "8.5.3",
-    "@capacitor/filesystem": "^8.1.5",
-    "@capacitor/ios": "8.5.3",
-    "@capacitor/share": "^8.0.3"
+    "@capacitor/android": "8.7.2",
+    "@capacitor/core": "8.7.2",
+    "@capacitor/filesystem": "^8.1.7",
+    "@capacitor/ios": "8.7.2",
+    "@capacitor/share": "^8.0.4"
   },
   "devDependencies": {
-    "@capacitor/cli": "8.5.3"
-  },
-  "overrides": {
-    "xcode": {
-      "uuid": "11.1.1"
-    }
+    "@capacitor/cli": "8.7.2"
   }
 }

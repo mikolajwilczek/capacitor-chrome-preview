@@ -149,6 +149,12 @@ test('rejects missing --url values', () => {
   );
 });
 
+test('rejects --url= instead of falling back to the demo or a positional URL', () => {
+  for (const args of [['--url='], ['http://localhost:3000/', '--url=']]) {
+    assert.throws(() => parsePreviewOptions(args, devices), /Missing value for --url/);
+  }
+});
+
 test('rejects missing --device values', () => {
   assert.throws(
     () => parsePreviewOptions(['--device'], devices),
