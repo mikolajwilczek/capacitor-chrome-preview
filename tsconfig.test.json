@@ -5,5 +5,5 @@
     "outDir": ".tmp/test-dist",
     "types": ["node", "jsdom"]
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "scripts/smoke-chrome.ts"]
 }

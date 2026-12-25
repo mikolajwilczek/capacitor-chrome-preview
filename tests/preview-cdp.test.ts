@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { access, mkdir, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
@@ -39,6 +39,7 @@ type MockClient = {
   client: CdpClient;
   calls: RecordedCall[];
   setLayoutViewport: (width: number, height: number) => void;
+  setPixelRatio: (value: number | undefined) => void;
   setRuntimeException: (description: string | undefined) => void;
   setDeviceMetricsFailureWidth: (width: number | undefined) => void;
   disconnect: () => void;
@@ -57,6 +58,7 @@ function createMockClient(options: {
   let scriptCounter = 0;
   let clientWidth = iphone15.width;
   let clientHeight = iphone15.height;
+  let pixelRatio: number | undefined = iphone15.deviceScaleFactor;
   let runtimeException: string | undefined;
   let deviceMetricsFailureWidth: number | undefined;
   let frameNavigatedHandler: ((params: { frame: { id: string; parentId?: string } }) => void) | undefined;
@@ -111,7 +113,7 @@ function createMockClient(options: {
     },
     Runtime: {
       enable: async () => record('Runtime.enable'),
-      evaluate: async (params: unknown) => {
+      evaluate: async (params: { expression: string }) => {
         record('Runtime.evaluate', params);
         if (runtimeException) {
           return {
@@ -121,6 +123,7 @@ function createMockClient(options: {
             },
           };
         }
+        if (params.expression === 'window.devicePixelRatio') return { result: { value: pixelRatio } };
         return {};
       },
     },
@@ -135,13 +138,14 @@ function createMockClient(options: {
       close: async () => record('Browser.close'),
     },
     Emulation: {
-      setDeviceMetricsOverride: async (params: { width: number; height: number }) => {
+      setDeviceMetricsOverride: async (params: { width: number; height: number; deviceScaleFactor: number }) => {
         record('Emulation.setDeviceMetricsOverride', params);
         if (params.width === deviceMetricsFailureWidth) {
           throw new Error(`metrics rejected for width ${params.width}`);
         }
         clientWidth = params.width;
         clientHeight = params.height;
+        pixelRatio = params.deviceScaleFactor;
       },
       setTouchEmulationEnabled: async (params: unknown) => record('Emulation.setTouchEmulationEnabled', params),
       setEmitTouchEventsForMouse: async (params: unknown) => record('Emulation.setEmitTouchEventsForMouse', params),
@@ -166,6 +170,9 @@ function createMockClient(options: {
     setLayoutViewport(width: number, height: number) {
       clientWidth = width;
       clientHeight = height;
+    },
+    setPixelRatio(value) {
+      pixelRatio = value;
     },
     setRuntimeException(description: string | undefined) {
       runtimeException = description;
@@ -226,6 +233,35 @@ test('profile cleanup removes only the validated one-run directory', async () =>
 
   await removePreviewProfileDir(profileDir);
   await assert.rejects(() => access(profileDir), /ENOENT/);
+});
+
+test('cleanup removes an empty profile recreated during shutdown', async () => {
+  const dir = createPreviewProfileDir(randomUUID());
+  await mkdir(dir, { recursive: true });
+  await removePreviewProfileDir(dir, async () => {
+    await mkdir(dir);
+  });
+  await assert.rejects(access(dir), /ENOENT/);
+});
+
+test('the delayed cleanup preserves new files and rejects replacement symlinks', async (t) => {
+  const dir = createPreviewProfileDir(randomUUID());
+  const other = createPreviewProfileDir(randomUUID());
+  await mkdir(dir, { recursive: true });
+  await mkdir(other);
+  t.after(async () => {
+    await rm(dir, { recursive: true, force: true });
+    await rm(other, { recursive: true, force: true });
+  });
+  const marker = path.join(dir, 'new-file');
+  await assert.rejects(removePreviewProfileDir(dir, async () => {
+    await mkdir(dir);
+    await writeFile(marker, 'keep');
+  }), /ENOTEMPTY|EEXIST/);
+  assert.equal(await readFile(marker, 'utf8'), 'keep');
+
+  await assert.rejects(removePreviewProfileDir(dir, () => symlink(other, dir, 'dir')), /linked preview profile/);
+  await access(other);
 });
 
 test('persistent profile uses a stable dedicated directory that cleanup rejects', () => {
@@ -445,13 +481,13 @@ test('viewport verification reports ok, warning, and error states', async () => 
 
   assert.deepEqual(await verifyViewport(mock.client, iphone15), {
     kind: 'ok',
-    message: 'viewport 393x852 verified',
+    message: 'viewport 393x852 verified | DPR 3 verified',
   });
 
   mock.setLayoutViewport(390, 844);
   assert.deepEqual(await verifyViewport(mock.client, iphone15), {
     kind: 'warning',
-    message: 'Expected viewport 393x852, but Chrome reported 390x844.',
+    message: 'Expected viewport 393x852, but Chrome reported 390x844. | DPR 3 verified',
   });
 
   const broken = {
@@ -468,6 +504,20 @@ test('viewport verification reports ok, warning, and error states', async () => 
   });
 });
 
+test('a matching viewport cannot hide a wrong or missing device pixel ratio', async () => {
+  const mock = createMockClient();
+  mock.setLayoutViewport(galaxyA54.width, galaxyA54.height);
+  mock.setPixelRatio(2);
+  assert.deepEqual(await verifyViewport(mock.client, galaxyA54), {
+    kind: 'warning',
+    message: 'viewport 384x832 verified | Expected DPR 2.8125, but Chrome reported 2.',
+  });
+  mock.setPixelRatio(undefined);
+  assert.equal((await verifyViewport(mock.client, galaxyA54)).kind, 'error');
+  mock.setRuntimeException('context destroyed');
+  assert.match((await verifyViewport(mock.client, galaxyA54)).message, /context destroyed/);
+});
+
 test('session configure, restore, and device switching reapply preview values', async () => {
   const mock = createMockClient();
   const session = new PreviewSession(mock.client, target, iphone15);
@@ -482,12 +532,18 @@ test('session configure, restore, and device switching reapply preview values', 
   assert.equal(called(mock.calls, 'Page.addScriptToEvaluateOnNewDocument').length, 1);
   assert.equal(called(mock.calls, 'Browser.setContentsSize').length, 1);
   assert.equal(called(mock.calls, 'Emulation.setDeviceMetricsOverride').length, 1);
-  assert.equal(called(mock.calls, 'Runtime.evaluate').length, 1);
+  assert.equal(called(mock.calls, 'Runtime.evaluate').length, 2);
+  assert.equal(called(mock.calls, 'Emulation.clearDeviceMetricsOverride').length, 0);
 
   mock.calls.length = 0;
   mock.setLayoutViewport(500, 500);
   const restoredStatus = await session.restoreActiveDevice();
   assert.equal(restoredStatus.kind, 'ok');
+  const metrics = mock.calls.filter(call => call.method.endsWith('DeviceMetricsOverride'));
+  assert.deepEqual(metrics.map(call => call.method), [
+    'Emulation.clearDeviceMetricsOverride',
+    'Emulation.setDeviceMetricsOverride',
+  ]);
   assert.deepEqual(called(mock.calls, 'Browser.setContentsSize')[0]?.params, {
     windowId: 42,
     width: iphone15.width,
@@ -507,6 +563,8 @@ test('session configure, restore, and device switching reapply preview values', 
   mock.calls.length = 0;
   const switchedStatus = await session.switchToDevice(galaxyA54);
   assert.equal(switchedStatus.kind, 'ok');
+  assert.match(switchedStatus.message, /DPR 2\.8125 verified/);
+  assert.equal(called(mock.calls, 'Emulation.clearDeviceMetricsOverride').length, 0);
   assert.deepEqual(called(mock.calls, 'Browser.setContentsSize')[0]?.params, {
     windowId: 42,
     width: galaxyA54.width,

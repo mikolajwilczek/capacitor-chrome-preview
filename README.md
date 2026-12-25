@@ -33,9 +33,9 @@ Safe-area behavior uses two layers:
 - CDP `Emulation.setSafeAreaInsetsOverride` is the preferred path because it changes `env(safe-area-inset-*)` and `env(safe-area-max-inset-*)`.
 - The injected runtime draws overlays and sets Capacitor-style fallback variables such as `--safe-area-inset-top` so apps can debug fallback behavior when browser/native env values are not enough.
 
-The terminal reports viewport verification, app-window sizing, CDP safe-area
-support, mouse-to-touch support, and runtime injection separately. A verified
-viewport does not imply that every other capability succeeded.
+The terminal checks viewport dimensions and the page's device pixel ratio
+(DPR) separately. It also reports app-window sizing, CDP safe-area support,
+mouse-to-touch support, and runtime injection.
 
 The Galaxy A54 profiles expose interactive Android navigation. Gesture mode accepts inward swipes from either 24px edge strip. Three-button mode provides Back, Home, and Recents controls. Both Back inputs first dispatch Ionic's documented `ionBackButton` priority handlers, allowing overlays such as `ion-modal` to dismiss. If no handler registers, the preview falls back to safe same-app browser history. Home and Recents show preview-only feedback because Chrome cannot reproduce Android launcher or task-switcher behavior.
 
@@ -70,7 +70,7 @@ When running in an interactive terminal:
 
 - Use arrow keys and Enter to select a device.
 - Press `1-9` to switch directly.
-- Press `r` to restore the active device size and emulation after resizing or tampering with Chrome.
+- Press `r` to restore the active device size, pixel ratio and emulation after resizing the window or changing DevTools settings.
 - Press `o` to return to the launch URL.
 - Press `q` to reset, close the preview Chrome window, and exit.
 

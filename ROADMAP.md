@@ -2,14 +2,15 @@
 
 ## Current Focus
 
-The safe-area preview works locally on macOS with Google Chrome. Stage 2 now
-focuses on CLI reliability and release hardening. The Geometry Probe provides
-the measurement groundwork for Stage 5. Optional server integrations and native
-capability patches have not started.
+The [published CLI](https://www.npmjs.com/package/capacitor-chrome-preview)
+runs on macOS with Google Chrome. Stage 2 focuses on repeatable Chrome
+checks and recovery after DevTools changes. The next steps are project
+defaults and further device validation. See the [changelog](CHANGELOG.md)
+and [regression guardrails](docs/regression-guardrails.md).
 
 ## Stage 0: Public-Ready Prototype
 
-Status: in progress.
+Status: published.
 
 Completed:
 
@@ -18,12 +19,7 @@ Completed:
 - Regression tests for CLI arguments, CDP calls, runtime reset, and device reconfiguration.
 - Matching validation through GitHub Actions and the tracked pre-commit hook.
 - MIT license.
-
-Remaining:
-
-- Complete the final source-publication review.
-- Freeze and publish the reviewed candidate.
-- Keep npm publication deferred until Stage 2 package requirements are complete.
+- Public source, GitHub releases and npm distribution.
 
 ## Stage 1: Safe-Area Preview
 
@@ -52,29 +48,30 @@ Status: in progress.
 
 Delivered:
 
-- One-command local launch through `npm run preview`.
+- One-command launch through `npx capacitor-chrome-preview` and local development through `npm run preview`.
 - Optional URL and `--device` arguments.
+- Opt-in `--persist-session` for a dedicated project profile.
 - Interactive device switching, restore, return-to-launch-URL, and reset controls.
 - Loopback-only CDP, occupied-port refusal, per-run launch markers, and isolated profiles.
 - Clear errors for invalid arguments, devices, ports, and failed navigation responses.
 - Bounded CDP startup, navigation, runtime, emulation, and cleanup operations.
-- Separate capability reporting for viewport, app-window sizing, safe area,
+- Separate capability reporting for viewport, device pixel ratio, app-window sizing, safe area,
   mouse-to-touch input, and runtime injection.
 - Runtime exception reporting and top-frame-only bootstrap execution.
 - Transactional device switching with rollback after required-step failures.
 - Automatic cleanup of the validated per-run profile after Chrome exits.
-- Node.js 24 verification with a clean dependency audit.
+- CI checks and packed CLI installation on Node.js 22, 24 and 26.
+- Staged npm publishing on Node.js 26 with maintainer approval.
+- Local Chrome smoke test for all four profiles, safe areas, overlays,
+  device scale recovery, return to the launch URL and temporary profile removal.
 
 Current release verification:
 
-- Exercise target closure, Chrome closure, redirects, iframe behavior, and
-  cleanup in stable Chrome.
-- Complete privacy/history scans and independent review.
-- Confirm GitHub-facing identity, metadata, and repository settings.
+- Extend the Chrome smoke test to cover target closure, Chrome closure,
+  redirects and iframe behavior.
 
 Remaining product work:
 
-- Publish the `npx capacitor-chrome-preview` command.
 - Add project configuration for defaults and fallback variables.
 - Support platforms beyond macOS after the Chrome path is stable.
 
@@ -128,13 +125,12 @@ Available:
 
 - Technical approach and architecture documentation.
 - Dated platform and existing-solution research.
-- Pre-release changelog.
+- Published changelog, GitHub release notes and preview screenshots.
 - Repository-local safe-area demo page.
 
 Remaining:
 
-- Add public screenshots or a short demo video.
-- Prepare release notes for the first usable version.
+- Record a short demo of the CLI workflow.
 - Decide whether the repository-local demo also needs a hosted version.
 
 ## Stage 5: Device Profile Quality

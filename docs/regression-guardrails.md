@@ -18,6 +18,9 @@ These are the behaviors future changes should preserve.
 - Use Chrome app mode for the preview window. Normal tabs/windows and docked DevTools can change the content viewport.
 - Reapply `Browser.setContentsSize`, `Emulation.setDeviceMetricsOverride`, touch emulation, mouse-to-touch emulation, safe-area override, and runtime injection on startup, restore, and device switch.
 - Keep `r` as the recovery path when a user resizes or otherwise tampers with the preview Chrome window.
+- A single `r` must restore the device pixel ratio after another CDP client
+  overrides device metrics and disconnects. Verify the page's observed DPR
+  separately from layout dimensions. Report mismatches and failed reads.
 
 ## Chrome Session Ownership
 
@@ -33,6 +36,8 @@ These are the behaviors future changes should preserve.
 - Reset only the attached target and close its CDP client. Terminate Chrome only through the process group created by this run.
 - Remove only the validated UUID profile for this run, and only after Chrome
   confirms exit. Retain it with a warning if Chrome may still be using it.
+- If that directory reappears during shutdown, validate the path again.
+  Remove it only if empty. Preserve any new files and reject symlinks.
 - Keep the owned-Chrome signal handler installed for the whole run. External
   SIGINT, SIGTERM, and SIGHUP must synchronously signal the owned process group
   even when asynchronous reset cannot finish before the CLI exits.
@@ -90,4 +95,5 @@ npm run build
 npm test
 ```
 
+Run `npm run smoke:chrome` on macOS for interactive checks in Chrome.
 Use `docs/manual-safe-area-test.html` for manual verification when changing runtime rendering, safe-area behavior, or device profiles.

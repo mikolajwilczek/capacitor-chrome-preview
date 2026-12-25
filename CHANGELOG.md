@@ -2,7 +2,25 @@
 
 All notable changes to this project will be documented here.
 
-## 1.1.1 (unreleased)
+## 1.1.2 - 2026-12-25
+
+### Fixed
+
+- Pressing `r` restores the device pixel ratio after another DevTools client
+  overrides the device metrics and disconnects. The terminal checks the
+  observed pixel ratio separately from the viewport dimensions.
+- After Chrome exits, the CLI rechecks the temporary profile once and
+  removes the directory if it reappeared empty.
+
+### Development
+
+- Added `npm run smoke:chrome` for interactive CLI checks in an isolated
+  Chrome window on macOS, including a delayed check for profile cleanup.
+- Migrated the standalone Geometry Probe to Capacitor 9 and fixed its
+  handling of safe-area values that arrive after the initial render.
+  The probe remains outside the npm package.
+
+## 1.1.1 - 2026-12-25
 
 ### Fixed
 
@@ -27,6 +45,13 @@ All notable changes to this project will be documented here.
 
 - `--persist-session` for reusing a dedicated project-local Chrome profile so
   site logins and storage can survive preview restarts.
+
+## 1.0.1 - 2026-08-28
+
+### Changed
+
+- Added npm discovery keywords and a staged publishing workflow.
+- Updated Node.js types and the Geometry Probe's transitive UUID dependency.
 
 ## 1.0.0 - 2026-08-28
 

@@ -1,6 +1,6 @@
 {
   "name": "capacitor-chrome-preview",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "type": "module",
   "description": "Chrome-based preview harness for Capacitor-style mobile app constraints.",
   "keywords": [
@@ -59,6 +59,7 @@
     "test:build": "tsc -p tsconfig.test.json",
     "test": "npm run test:build --silent && node --test .tmp/test-dist/tests/**/*.test.js",
     "check": "npm run typecheck --silent && npm run build --silent && npm test --silent",
+    "smoke:chrome": "npm run build --silent && npm run test:build --silent && node .tmp/test-dist/scripts/smoke-chrome.js",
     "prepack": "npm run check",
     "preview": "npm run build --silent && node dist/preview.js",
     "setup:hooks": "node scripts/configure-git-hooks.mjs"
