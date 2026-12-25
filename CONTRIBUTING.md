@@ -25,8 +25,13 @@ npm run check
 ```
 
 `npm run check` runs typecheck, build, and tests. GitHub Actions runs the same
-command with Node.js 24 on pushes to `main`/`master` and on pull requests. CI
-uses Linux because these checks are platform-agnostic and do not launch Chrome.
+command on Node.js 22, 24 and 26 for pull requests and pushes to `main` or
+`master`. Each job installs the packed CLI with strict engine checks and
+runs `--help`. These checks run on Linux without launching Chrome.
+
+Publishing a GitHub release triggers the Node.js 26 workflow that stages
+the matching package on npm. A maintainer then approves the staged version
+on npm before it becomes public.
 
 The hook runs `npm run check` before each commit. An existing `core.hooksPath`
 with a different value is left unchanged.

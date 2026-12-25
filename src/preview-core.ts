@@ -347,7 +347,11 @@ export class PreviewSession {
         );
       } catch (error) {
         try {
-          await this.client.Page.removeScriptToEvaluateOnNewDocument({ identifier });
+          await withTimeout(
+            this.client.Page.removeScriptToEvaluateOnNewDocument({ identifier }),
+            CDP_OPERATION_TIMEOUT_MS,
+            'removing the replacement preview bootstrap',
+          );
         } catch {
           // Preserve the original removal failure below.
         }
@@ -714,27 +718,17 @@ export async function trySetEmitTouchEventsForMouse(client: CdpClient): Promise<
 }
 
 export async function resetEmulation(client: CdpClient): Promise<void> {
+  const emulation = getExperimentalSafeAreaEmulation(client);
+  async function reset(action: string, command: () => Promise<unknown> | undefined): Promise<void> {
+    const pending = command();
+    if (pending) await withTimeout(pending, CDP_OPERATION_TIMEOUT_MS, action);
+  }
+
   const resets = await Promise.allSettled([
-    withTimeout(
-      getExperimentalSafeAreaEmulation(client).setSafeAreaInsetsOverride({ insets: {} }),
-      CDP_OPERATION_TIMEOUT_MS,
-      'clearing the safe-area override',
-    ),
-    withTimeout(
-      client.Emulation.clearDeviceMetricsOverride(),
-      CDP_OPERATION_TIMEOUT_MS,
-      'clearing device metrics',
-    ),
-    withTimeout(
-      client.Emulation.setTouchEmulationEnabled({ enabled: false }),
-      CDP_OPERATION_TIMEOUT_MS,
-      'disabling touch emulation',
-    ),
-    withTimeout(
-      client.Emulation.setEmitTouchEventsForMouse({ enabled: false }),
-      CDP_OPERATION_TIMEOUT_MS,
-      'disabling mouse-to-touch emulation',
-    ),
+    reset('clearing the safe-area override', () => emulation.setSafeAreaInsetsOverride?.({ insets: {} })),
+    reset('clearing device metrics', () => emulation.clearDeviceMetricsOverride()),
+    reset('disabling touch emulation', () => emulation.setTouchEmulationEnabled({ enabled: false })),
+    reset('disabling mouse-to-touch emulation', () => emulation.setEmitTouchEventsForMouse?.({ enabled: false })),
   ]);
   const failures = resets.flatMap((result) => (
     result.status === 'rejected' ? [getErrorMessage(result.reason)] : []
@@ -913,6 +907,7 @@ export function parsePreviewOptions(
 
     if (arg.startsWith('--url=')) {
       url = arg.slice('--url='.length);
+      if (!url) throw new Error('Missing value for --url.');
       continue;
     }
 
@@ -948,7 +943,7 @@ export function parsePreviewOptions(
     throw new Error(`Unknown device "${deviceId}". Available devices: ${deviceIds}`);
   }
 
-  const selectedUrl = validatePreviewUrl(url || positionalUrl || DEFAULT_URL);
+  const selectedUrl = validatePreviewUrl(url ?? positionalUrl ?? DEFAULT_URL);
 
   return {
     kind: 'run',

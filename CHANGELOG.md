@@ -2,7 +2,24 @@
 
 All notable changes to this project will be documented here.
 
-## Unreleased
+## 1.1.1 (unreleased)
+
+### Fixed
+
+- An empty `--url=` now reports a missing value instead of opening the demo
+  or a positional URL.
+- Local npm packages exclude obsolete files left in `dist` by previous builds.
+- Reset now clears viewport and touch emulation even when Chrome lacks the
+  experimental safe-area command or another reset command fails.
+- A stalled Chrome request to remove a replacement script can no longer
+  block rollback after a failed device switch.
+
+### Changed
+
+- Added support for Node.js 26.x and 22.x starting at 22.22.2. Node.js 24.x
+  remains supported from 24.15.0.
+- Updated the terminal UI to Ink 8 and React 19.3. Refreshed development
+  dependencies and the separate Geometry Probe on Capacitor 8.
 
 ## 1.1.0 - 2026-09-09
 

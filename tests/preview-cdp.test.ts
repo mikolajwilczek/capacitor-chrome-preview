@@ -8,6 +8,7 @@ import { createPreviewDevices } from '../src/devices.js';
 import {
   applyEmulationOverrides,
   assertDebugPortAvailable,
+  CDP_OPERATION_TIMEOUT_MS,
   createChromeLaunchArgs,
   createPersistentPreviewProfileDir,
   createPreviewProfileDir,
@@ -417,6 +418,28 @@ test('reset clears safe-area, metrics, touch, and mouse-to-touch emulation', asy
   assert.deepEqual(called(calls, 'Emulation.setEmitTouchEventsForMouse')[0]?.params, { enabled: false });
 });
 
+test('reset still clears metrics and touch input when the safe-area command is missing', async () => {
+  const { client, calls } = createMockClient();
+  Reflect.deleteProperty(client.Emulation, 'setSafeAreaInsetsOverride');
+
+  await resetEmulation(client);
+
+  assert.equal(called(calls, 'Emulation.clearDeviceMetricsOverride').length, 1);
+  assert.deepEqual(called(calls, 'Emulation.setTouchEmulationEnabled')[0]?.params, { enabled: false });
+  assert.deepEqual(called(calls, 'Emulation.setEmitTouchEventsForMouse')[0]?.params, { enabled: false });
+});
+
+test('a synchronous reset error is reported after the other commands run', async (t) => {
+  const { client, calls } = createMockClient();
+  t.mock.method(client.Emulation, 'clearDeviceMetricsOverride', () => {
+    throw new Error('metrics reset failed');
+  });
+
+  await assert.rejects(resetEmulation(client), /Emulation reset was incomplete: metrics reset failed/);
+  assert.equal(called(calls, 'Emulation.setTouchEmulationEnabled').length, 1);
+  assert.equal(called(calls, 'Emulation.setEmitTouchEventsForMouse').length, 1);
+});
+
 test('viewport verification reports ok, warning, and error states', async () => {
   const mock = createMockClient();
 
@@ -523,6 +546,28 @@ test('failed device switching restores the previous device and bootstrap', async
     positionX: 0,
     positionY: 0,
   });
+});
+
+test('stalled bootstrap cleanup does not block device rollback', { timeout: 2_000 }, async (t) => {
+  const { client } = createMockClient();
+  const session = new PreviewSession(client, target, iphone15);
+  await session.configure();
+
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const removals: string[] = [];
+  t.mock.method(client.Page, 'removeScriptToEvaluateOnNewDocument', async ({ identifier }: { identifier: string }) => {
+    removals.push(identifier);
+    if (removals.length === 1) throw new Error('previous script busy');
+    if (identifier === 'script-2') {
+      queueMicrotask(() => t.mock.timers.tick(CDP_OPERATION_TIMEOUT_MS));
+      await new Promise<void>(() => {});
+    }
+  });
+
+  await assert.rejects(session.switchToDevice(galaxyA54), /previous script busy/);
+  assert.deepEqual(removals, ['script-1', 'script-2', 'script-1']);
+  const status = await session.restoreActiveDevice();
+  assert.match(status.message, /viewport 393x852 verified/);
 });
 
 test('session navigation returns to a URL and reapplies the active device', async () => {

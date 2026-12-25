@@ -45,7 +45,8 @@ Prerequisites:
 
 - macOS;
 - stable Google Chrome;
-- Node.js 24.15 or newer with npm.
+- Node.js with npm. We recommend Node.js 26.x and also support 24.x starting
+  at 24.15.0 and 22.x starting at 22.22.2.
 
 Open the bundled safe-area test page:
 

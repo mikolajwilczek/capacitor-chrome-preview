@@ -21,9 +21,9 @@ jobs:
           ref: ${{ github.event.release.tag_name }}
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
 
@@ -41,5 +41,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # npm checks the bin path before prepack. Build and test once before staging.
+      - name: Check and build the CLI
+        run: npm run check
+
       - name: Stage package on npm
-        run: npm stage publish
+        run: npm stage publish --ignore-scripts

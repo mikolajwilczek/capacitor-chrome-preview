@@ -7,6 +7,10 @@ These are the behaviors future changes should preserve.
 - The first useful path is a TypeScript Node CLI that launches Chrome through CDP.
 - The target audience is Capacitor and other WebView-based hybrid app teams.
 - The default path should not require app-side setup before the user sees an overlay.
+- Open the bundled demo when the URL is omitted. Reject an empty explicit
+  `--url` value even when a positional URL is present.
+- Package only current CLI outputs and the bundled demo alongside the standard
+  npm metadata. Keep the `files` list in `package.json` in sync with `src`.
 - Current support is macOS plus Google Chrome; other platforms and Chromium browsers are planned.
 
 ## Chrome And Viewport
@@ -63,10 +67,14 @@ These are the behaviors future changes should preserve.
   in subframes.
 - Commit a new active device only after required reconfiguration succeeds; roll
   back the previous bootstrap and emulation after failure.
+- Bound removal of the replacement bootstrap during rollback so the next
+  terminal action can run even if Chrome stops responding to that request.
 
 ## Reset And Privacy
 
 - Reset must remove injected DOM/style, restore previous inline safe-area variables, clear CDP device metrics, clear safe-area override, disable touch emulation, and disable mouse-to-touch conversion.
+- Attempt each reset independently. Skip unavailable optional CDP commands
+  and report failures after all remaining commands have been attempted.
 - Do not normalize broad all-sites extension access.
 - Do not track private company code, internal URLs, private screenshots, secrets, or local app paths.
 - Keep persistent profile contents ignored and document that they can contain

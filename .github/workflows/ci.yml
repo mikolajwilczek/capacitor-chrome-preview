@@ -12,17 +12,21 @@ permissions:
 
 jobs:
   checks:
-    name: Node 24
+    name: Node ${{ matrix.node }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24, 26]
 
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: ${{ matrix.node }}
           cache: npm
 
       - name: Install dependencies
@@ -36,5 +40,5 @@ jobs:
         run: |
           package_file="$(npm pack --silent --ignore-scripts --pack-destination "$RUNNER_TEMP")"
           smoke_dir="$(mktemp -d "$RUNNER_TEMP/package-smoke.XXXXXX")"
-          npm install --prefix "$smoke_dir" --ignore-scripts "$RUNNER_TEMP/$package_file"
+          npm install --prefix "$smoke_dir" --ignore-scripts --engine-strict "$RUNNER_TEMP/$package_file"
           "$smoke_dir/node_modules/.bin/capacitor-chrome-preview" --help
