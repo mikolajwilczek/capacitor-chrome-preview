@@ -4,6 +4,9 @@
   "private": true,
   "description": "Non-published measurement app for validating Capacitor Chrome Preview device geometry.",
   "license": "MIT",
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "scripts": {
     "sync": "cap sync",
     "open:android": "cap open android",
@@ -12,13 +15,13 @@
     "build:ios": "cap sync ios && xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath .tmp/DerivedData CODE_SIGNING_ALLOWED=NO build"
   },
   "dependencies": {
-    "@capacitor/android": "8.7.2",
-    "@capacitor/core": "8.7.2",
-    "@capacitor/filesystem": "^8.1.7",
-    "@capacitor/ios": "8.7.2",
-    "@capacitor/share": "^8.0.4"
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/ios": "9.2.1",
+    "@capacitor/share": "^9.0.3"
   },
   "devDependencies": {
-    "@capacitor/cli": "8.7.2"
+    "@capacitor/cli": "9.2.1"
   }
 }

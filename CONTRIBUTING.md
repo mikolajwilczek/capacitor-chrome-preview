@@ -36,7 +36,20 @@ on npm before it becomes public.
 The hook runs `npm run check` before each commit. An existing `core.hooksPath`
 with a different value is left unchanged.
 
-For preview behavior changes, run the manual safe-area page:
+For preview behavior changes, run the interactive smoke test on macOS
+with Google Chrome installed.
+
+```sh
+npm run smoke:chrome
+```
+
+This opens the bundled demo in an isolated Chrome window on a free loopback
+port. The test drives the CLI through a terminal, checks all four profiles,
+changes the scale from a second CDP connection, then exercises `r`, `o` and
+`q`. It checks port release and verifies that the profile is gone both at
+exit and five seconds later. The Linux CI jobs run the unit tests separately.
+
+For a visual check, open the same safe-area page manually.
 
 ```sh
 npm run preview

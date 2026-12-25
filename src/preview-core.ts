@@ -2,7 +2,7 @@ import CDP from 'chrome-remote-interface';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { lstat, mkdir, realpath, rm } from 'node:fs/promises';
+import { lstat, mkdir, realpath, rm, rmdir } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { homedir } from 'node:os';
 import path from 'node:path';
@@ -28,6 +28,7 @@ type ExperimentalBrowserSizingApi = CdpClient['Browser'] & {
 
 type RefreshPreviewOptions = {
   tolerateRuntimeFailure?: boolean;
+  clearMetrics?: boolean;
 };
 
 type CapabilityResult = {
@@ -118,8 +119,7 @@ export async function main(): Promise<void> {
     const activeSession = session;
 
     await activeSession.configure();
-    await navigateToAppRoot(client, options.url);
-    const initialStatus = await activeSession.restoreActiveDevice({ tolerateRuntimeFailure: true });
+    const initialStatus = await activeSession.navigateTo(options.url, { tolerateRuntimeFailure: true });
 
     if (canRenderInteractiveUi()) {
       const previewUi = runPreviewUi({
@@ -245,14 +245,14 @@ export class PreviewSession {
     });
   }
 
-  async restoreActiveDevice(options: RefreshPreviewOptions = {}): Promise<PreviewUiStatus> {
-    return this.enqueueOperation(() => this.configureDevice(this.activeDevice, options));
+  async restoreActiveDevice(): Promise<PreviewUiStatus> {
+    return this.enqueueOperation(() => this.configureDevice(this.activeDevice, { clearMetrics: true }));
   }
 
-  async navigateTo(url: string): Promise<PreviewUiStatus> {
+  async navigateTo(url: string, options: RefreshPreviewOptions = {}): Promise<PreviewUiStatus> {
     return this.enqueueOperation(async () => {
       await navigateToAppRoot(this.client, url);
-      return this.configureDevice(this.activeDevice);
+      return this.configureDevice(this.activeDevice, options);
     });
   }
 
@@ -311,6 +311,14 @@ export class PreviewSession {
   ): Promise<PreviewUiStatus> {
     await this.updateNewDocumentRuntime(device);
     const windowSizing = await trySetPreviewContentsSize(this.client, this.target, device);
+    if (options.clearMetrics) {
+      // Repeating the same override can leave Chrome at the host DPR after a second CDP client disconnects.
+      await withTimeout(
+        this.client.Emulation.clearDeviceMetricsOverride(),
+        CDP_OPERATION_TIMEOUT_MS,
+        'clearing stale device metrics before restore',
+      );
+    }
     const emulation = await applyEmulationOverrides(this.client, device);
     let runtime: CapabilityResult = { ok: true, message: 'runtime installed' };
 
@@ -807,11 +815,20 @@ export async function verifyViewport(client: CdpClient, device: PreviewDevice): 
     const viewport = `${clientWidth}x${clientHeight}`;
     const expectedViewport = `${device.width}x${device.height}`;
 
-    if (viewport === expectedViewport) {
-      return { kind: 'ok', message: `viewport ${viewport} verified` };
+    const dpr = await evaluateRuntimeSource(client, 'window.devicePixelRatio', 'reading the device pixel ratio');
+    if (typeof dpr !== 'number' || !Number.isFinite(dpr) || dpr <= 0) {
+      throw new Error('Chrome did not return a valid device pixel ratio.');
     }
 
-    return { kind: 'warning', message: `Expected viewport ${expectedViewport}, but Chrome reported ${viewport}.` };
+    const sizeMatches = viewport === expectedViewport;
+    const scaleMatches = dpr === device.deviceScaleFactor;
+    return {
+      kind: sizeMatches && scaleMatches ? 'ok' : 'warning',
+      message: [
+        sizeMatches ? `viewport ${viewport} verified` : `Expected viewport ${expectedViewport}, but Chrome reported ${viewport}.`,
+        scaleMatches ? `DPR ${dpr} verified` : `Expected DPR ${device.deviceScaleFactor}, but Chrome reported ${dpr}.`,
+      ].join(' | '),
+    };
   } catch (error) {
     return { kind: 'error', message: `Viewport verification failed: ${getErrorMessage(error)}` };
   }
@@ -841,7 +858,7 @@ async function evaluateRuntimeSource(
   client: CdpClient,
   expression: string,
   action: string,
-): Promise<void> {
+): Promise<unknown> {
   const evaluation = await withTimeout(
     client.Runtime.evaluate({ expression, awaitPromise: false }),
     CDP_OPERATION_TIMEOUT_MS,
@@ -854,6 +871,7 @@ async function evaluateRuntimeSource(
       || 'unknown JavaScript exception';
     throw new Error(`${action} failed: ${description}`);
   }
+  return evaluation.result?.value;
 }
 
 function waitForExit(session: PreviewSession): Promise<void> {
@@ -1115,7 +1133,7 @@ export function validatePreviewProfileDir(profileDir: string): string {
   return resolvedProfileDir;
 }
 
-export async function removePreviewProfileDir(profileDir: string): Promise<void> {
+async function checkedProfileDirectory(profileDir: string): Promise<string | undefined> {
   const checkedProfileDir = validatePreviewProfileDir(profileDir);
   const expectedRealParent = path.join(
     await realpath(process.cwd()),
@@ -1134,11 +1152,32 @@ export async function removePreviewProfileDir(profileDir: string): Promise<void>
       throw new Error(`Refusing to remove a linked preview profile: ${profileDir}`);
     }
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;
   }
 
-  await rm(checkedProfileDir, { recursive: true, force: true });
+  return checkedProfileDir;
+}
+
+export async function removePreviewProfileDir(
+  profileDir: string,
+  waitForLateWrites = () => sleep(500),
+): Promise<void> {
+  const dir = await checkedProfileDirectory(profileDir);
+  if (!dir) return;
+  await rm(dir, { recursive: true, force: true });
+
+  // An empty UUID directory can reappear just after Chrome exits on macOS.
+  // Recheck ownership and never recursively delete anything created in the meantime.
+  await waitForLateWrites();
+  const recreated = await checkedProfileDirectory(profileDir);
+  if (recreated) {
+    try {
+      await rmdir(recreated);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+  }
 }
 
 async function tryRemovePreviewProfileDir(profileDir: string): Promise<void> {

@@ -23,7 +23,7 @@ Research dates: 2026-06-27, updated 2026-06-30, 2026-08-24, and 2026-08-27
   remains a visual approximation.
 - Physical Galaxy A54 captures on Android 16 report a `1080 x 2340` display at
   density `2.8125`, producing a `384 x 832` portrait viewport.
-- Capacitor injects integer fallback variables of `33px` top and `14px` bottom
+- The Capacitor 8 captures show fallback values of `33px` top and `14px` bottom
   in gesture mode. Native insets are `33.78dp` and `14.93dp`, which browser CSS
   reports as `34px` and `15px`. The profile uses the injected values for app
   safe areas and the rounded values for its visual system bars.
@@ -35,11 +35,23 @@ Research dates: 2026-06-27, updated 2026-06-30, 2026-08-24, and 2026-08-27
 
 ## Capacitor Android Insets
 
-Research date: 2026-06-30
+Researched on 2026-06-30 and reviewed for Capacitor 9 on 2026-12-25.
 
-Current Capacitor 8 registers `SystemBars` as a bundled core plugin on Android. Its safe-area path uses Android `WindowInsetsCompat` from `systemBars() | displayCutout()`, so status bars, navigation bars, gesture bars, and display cutouts all contribute to the effective safe area.
+The original Android measurements used Capacitor 8. Its bundled `SystemBars`
+plugin reads `WindowInsetsCompat` for `systemBars() | displayCutout()`,
+including status bars, navigation bars, gesture bars and display cutouts.
 
-Capacitor's default Android `insetsHandling` mode is `css`. For WebView versions where native CSS `env(safe-area-inset-*)` values are unreliable, `SystemBars` injects fallback CSS variables named `--safe-area-inset-top`, `--safe-area-inset-right`, `--safe-area-inset-bottom`, and `--safe-area-inset-left`. The preview runtime mirrors those variable names so app CSS can use the Capacitor-style fallback pattern:
+[Capacitor 9](https://capacitorjs.com/docs/updating/9-0#system-bars) changed
+the default Android inset handling from `css` to `native`. The
+[probe configuration](../../tools/geometry-probe/capacitor.config.json)
+keeps `css` explicitly to continue measuring the four `--safe-area-inset-*`
+variables alongside native CSS `env()` values.
+
+[SystemBars in 9.2.1](https://github.com/ionic-team/capacitor/blob/9.2.1/android/capacitor/src/main/java/com/getcapacitor/plugin/SystemBars.java)
+rounds fractional insets up. Applied to the original Galaxy A54 gesture
+measurements, that would give `34px` and `15px`. Repeat both navigation
+modes on the device before changing the profiles. The preview still uses
+the measured Capacitor 8 values and supports this CSS fallback.
 
 ```css
 padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));

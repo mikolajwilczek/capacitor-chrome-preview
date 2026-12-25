@@ -1,5 +1,10 @@
 {
   "appId": "dev.mikolajwilczek.capacitorchromepreview.geometryprobe",
   "appName": "Geometry Probe",
-  "webDir": "www"
+  "webDir": "www",
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css"
+    }
+  }
 }

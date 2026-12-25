@@ -19,23 +19,29 @@ It does not collect serial numbers, advertising IDs, `ANDROID_ID`, or Apple's
 
 ## Setup
 
-Requirements: Node.js 22+, Xcode for iOS, Android Studio, and mise. The local
-mise configuration pins Temurin JDK 21.0.13.1 for Gradle 8.14.6.
+The probe uses [Capacitor 9](https://capacitorjs.com/docs/updating/9-0).
+Use Node.js 24+ for this directory. The preview CLI has its own Node.js
+requirements.
 
-The CLI and both native hosts use Capacitor 8.7.2. See the
-[dependency review](../../docs/research/dependency-maintenance-2026-12-25.md)
-for the version choices.
+- iOS 16+ with Xcode 27.
+- Android API 26+ with SDK 37 and Android Studio 2026.1.4 or newer.
+  The local mise configuration pins Temurin JDK 21 for Gradle 9.
 
 ```sh
 cd tools/geometry-probe
 mise trust
 mise install
-npm install
+npm ci
 npm run sync
 ```
 
-Native dependencies are isolated in this directory and are not dependencies of
-the preview CLI.
+Run `npm run sync` after installing dependencies and before opening Xcode.
+The sync generates a local Swift package link to `@capacitor/ios`.
+
+Android explicitly uses `SystemBars.insetsHandling: "css"` so the probe can
+compare Capacitor's injected variables with CSS environment values and native
+insets. See the [measurement notes](../../docs/research/device-profiles.md#capacitor-android-insets)
+before comparing captures from different Capacitor versions.
 
 ## Run on iOS
 

@@ -371,6 +371,10 @@ window.addEventListener('resize', scheduleMeasure);
 window.addEventListener('orientationchange', scheduleMeasure);
 window.visualViewport?.addEventListener('resize', scheduleMeasure);
 window.visualViewport?.addEventListener('scroll', scheduleMeasure);
+// WebKit can apply safe-area padding after the last viewport resize.
+if (window.ResizeObserver) {
+  new ResizeObserver(scheduleMeasure).observe(safeAreaProbe);
+}
 
 restoreConfiguration();
 void measure('Initial measurement complete.');

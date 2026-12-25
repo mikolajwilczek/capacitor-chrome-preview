@@ -1,9 +1,9 @@
 # Third-Party Notices
 
-The iOS and Android host scaffolding, including the default Capacitor launcher
-icons and splash images, was generated verbatim from the native templates
-packaged with `@capacitor/cli` 8.5.0. Capacitor is available under the MIT
-License: <https://github.com/ionic-team/capacitor>.
+The iOS and Android hosts were generated from the `@capacitor/cli` 8.5.0
+templates and adapted using the 9.2.1 templates. The launcher icons and
+splash images come from the original templates. Capacitor is available under
+the [MIT License](https://github.com/ionic-team/capacitor).
 
 The default Capacitor artwork is retained only for this non-published
 maintainer measurement app. It is not the branding of Capacitor Chrome Preview.
