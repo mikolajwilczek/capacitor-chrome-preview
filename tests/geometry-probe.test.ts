@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
+import { JSDOM } from 'jsdom';
 
 const probeRoot = path.join(process.cwd(), 'tools', 'geometry-probe');
 
@@ -10,21 +11,33 @@ async function probeFile(...parts: string[]): Promise<string> {
 }
 
 test('geometry probe is isolated from the publishable CLI', async () => {
-  const packageJson = JSON.parse(await probeFile('package.json')) as {
-    private?: boolean;
-    dependencies?: Record<string, string>;
-    scripts?: Record<string, string>;
-  };
+  const cli = JSON.parse(await readFile('package.json', 'utf8'));
+  const probe = JSON.parse(await probeFile('package.json'));
+  const cliPackages = Object.keys({ ...cli.dependencies, ...cli.devDependencies });
 
-  assert.equal(packageJson.private, true);
-  assert.equal(packageJson.dependencies?.['@capacitor/core'], '8.7.2');
-  assert.equal(packageJson.dependencies?.['@capacitor/filesystem'], '^8.1.7');
-  assert.equal(packageJson.dependencies?.['@capacitor/share'], '^8.0.4');
-  assert.match(packageJson.scripts?.['build:ios'] ?? '', /-project ios\/App\/App\.xcodeproj/);
-  assert.match(packageJson.scripts?.['build:android'] ?? '', /gradlew assembleDebug/);
+  assert.equal(probe.private, true);
+  assert.deepEqual(cliPackages.filter(name => name.startsWith('@capacitor/')), []);
+  assert.match(probe.scripts['build:ios'], /-project ios\/App\/App\.xcodeproj/);
+  assert.match(probe.scripts['build:android'], /gradlew assembleDebug/);
+});
+
+test('geometry probe uses matching Capacitor hosts and CLI with compatible plugins', async () => {
+  const { dependencies, devDependencies } = JSON.parse(await probeFile('package.json'));
+  const core = dependencies['@capacitor/core'];
+
+  // Major updates need a native migration. Patch releases can move together.
+  assert.match(core, /^9\./);
+  assert.equal(dependencies['@capacitor/ios'], core);
+  assert.equal(dependencies['@capacitor/android'], core);
+  assert.equal(devDependencies['@capacitor/cli'], core);
+  assert.match(dependencies['@capacitor/filesystem'], /^\^?9\./);
+  assert.match(dependencies['@capacitor/share'], /^\^?9\./);
 });
 
 test('geometry probe compares CSS safe areas with native geometry', async () => {
+  const config = JSON.parse(await probeFile('capacitor.config.json'));
+  assert.equal(config.plugins.SystemBars.insetsHandling, 'css');
+
   const [html, css, app] = await Promise.all([
     probeFile('www', 'index.html'),
     probeFile('www', 'styles.css'),
@@ -40,6 +53,36 @@ test('geometry probe compares CSS safe areas with native geometry', async () => 
   assert.match(app, /schemaVersion:\s*1/);
   assert.match(app, /visualViewport/);
   assert.match(app, /navigator\.clipboard/);
+});
+
+test('geometry probe refreshes late CSS insets without a viewport resize', { timeout: 5000 }, async (t) => {
+  const { window } = new JSDOM(await probeFile('www', 'index.html'), {
+    url: 'https://example.test/',
+    runScripts: 'outside-only',
+  });
+  t.after(() => window.close());
+
+  const sensor = window.document.getElementById('safe-area-probe')!;
+  const summary = window.document.getElementById('safe-area-summary')!;
+  let resize: () => void = () => assert.fail('The safe-area sensor was not observed');
+  Object.defineProperty(window, 'ResizeObserver', {
+    value: class {
+      constructor(private callback: () => void) {}
+      observe(element: Element) {
+        if (element === sensor) resize = this.callback;
+      }
+    },
+  });
+
+  window.eval(await probeFile('www', 'app.js'));
+  await new Promise(resolve => setImmediate(resolve));
+  const refreshed = new Promise<void>(resolve => {
+    new window.MutationObserver(() => resolve()).observe(summary, { childList: true });
+  });
+  sensor.style.padding = '59px 0px 34px 0px';
+  resize();
+  await refreshed;
+  assert.equal(summary.textContent, '59 / 0 / 34 / 0');
 });
 
 test('geometry probe saves JSON through native storage flows', async () => {

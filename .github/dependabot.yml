@@ -18,7 +18,7 @@ updates:
   - package-ecosystem: npm
     directory: /tools/geometry-probe
     schedule:
-      interval: weekly
+      interval: monthly
     open-pull-requests-limit: 5
     groups:
       capacitor:
